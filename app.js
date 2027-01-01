@@ -378,15 +378,18 @@ document.addEventListener('click',e=>{
 // bsg-img/i. Leave both stores untouched and reference photos instead of copying.
 function importPreviousTests(){
  const raw=localStorage.getItem('bsg1')
- if(!raw||localStorage.getItem('bubble.imported.bsg1'))return
+ if(!raw)return
  try{
   const data=JSON.parse(raw)
   const old=Array.isArray(data.tests)?data.tests:data.key!==undefined||data.res?[data]:[]
   if(!old.length)return
+  const marker=localStorage.getItem('bubble.imported.bsg1')
+  const seen=new Set(marker&&marker!=='1'?JSON.parse(marker):[])
   const merged=tests.slice()
   for(const [index,t] of old.entries()){
    const legacyId=String(t.id||'index-'+index)
-   if(merged.some(x=>x.legacyId===legacyId))continue
+   if(seen.has(legacyId))continue
+   if(merged.some(x=>x.legacyId===legacyId)){seen.add(legacyId);continue}
    const values=a=>typeof a==='string'?[...a]:Array.isArray(a)?a:[]
    const key=values(t.key),rows=t.res||[],roster=values(t.ro).map(String)
    if(!key.length&&!rows.length&&!roster.length&&t.n==='Test 1'&&old.length===1)continue
@@ -404,6 +407,7 @@ function importPreviousTests(){
     return {name:String(r.n||'Student '+(j+1)),answers:range(n).map(i=>a[i]==='*'?'*':letters(a[i])),
      legacyPhoto:t.id&&r.id?t.id+'/'+r.id:null,legacyIndex:[index,j],flags:range(n).filter(i=>a[i]==='*')}
    })
+   seen.add(legacyId)
    merged.push({id,legacyId,title,opts,n,total:key.length||width||n,roster,
     key:range(n).map(i=>letters(key[i])),results})
   }
@@ -414,7 +418,7 @@ function importPreviousTests(){
    localStorage.setItem('bubble1',next)
    snapshot=next;tests=merged;current=tests[0]
   }
-  localStorage.setItem('bubble.imported.bsg1','1')
+  if(seen.size)localStorage.setItem('bubble.imported.bsg1',JSON.stringify([...seen]))
  }catch{
   alert('Could not finish importing the original tests. The originals are intact. Keep this browser’s site data and try reloading.')
  }
@@ -423,7 +427,8 @@ function originalName(r){
  if(!r.legacyIndex)return
  try{
   const [i,j]=r.legacyIndex,data=JSON.parse(localStorage.bsg1)
-  const src=(data.tests||[data])[i]?.res?.[j]?.i
+  const originals=data.tests||[data]
+  const src=r.legacyPhoto?originals.find(t=>t.id===current.legacyId)?.res?.find(rec=>current.legacyId+'/'+rec.id===r.legacyPhoto)?.i:originals[i]?.res?.[j]?.i
   if(/^data:image\/jpeg;base64,/.test(src)){
    const im=new Image();im.alt='Name on original sheet';im.style.width='100%';im.src=src
    $('#crop').append(im)
@@ -460,6 +465,9 @@ function resultRows(t,r){
 }
 
 importPreviousTests()
+document.querySelector('.versions a').addEventListener('click',event=>{
+ if(main.inert||((reviewing||($('#count')&&JSON.stringify(draft)!==initialDraft))&&!confirm('Leave without saving changes?')))event.preventDefault()
+})
 tests.length?list():edit()
 
 // Keep photographs out of the small localStorage quota used by keys and grades.

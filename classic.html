@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Bubble Sheet Grader</title>
+<style>
+:root{--bg:#f7f6f2;--fg:#1f1f1c;--mut:#6b6a63;--card:#fff;--bd:#dedcd3;--ac:#2f6f5e;--ok:#2e7d32;--bad:#c62828;--warn:#b26a00;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#171715;--fg:#ecebe5;--mut:#9a988f;--card:#222220;--bd:#3a3935;--ac:#6fc3ad;--ok:#7bd17f;--bad:#ff7b72;--warn:#e0a040;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#171715;--fg:#ecebe5;--mut:#9a988f;--card:#222220;--bd:#3a3935;--ac:#6fc3ad;--ok:#7bd17f;--bad:#ff7b72;--warn:#e0a040;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+header,main{max-width:760px;margin:0 auto;padding:12px 16px}
+h1{font-size:20px;margin:4px 0 10px}
+nav{display:flex;gap:6px}
+button,.btn{font:inherit;border:1px solid var(--bd);background:var(--card);color:var(--fg);padding:9px 14px;border-radius:10px;cursor:pointer;display:inline-block}
+nav button{flex:1}
+button.on,.pri{background:var(--ac);color:#fff;border-color:var(--ac)}
+textarea,input[type=text]{width:100%;font:inherit;padding:10px;border:1px solid var(--bd);border-radius:10px;background:var(--card);color:var(--fg)}
+textarea{font-family:ui-monospace,monospace;letter-spacing:2px}
+.mut{color:var(--mut);font-size:14px}
+select{font:inherit;padding:8px;border:1px solid var(--bd);border-radius:10px;background:var(--card);color:var(--fg)}
+.sc{overflow-x:auto;border:1px solid var(--bd);border-radius:10px;background:var(--card);margin:10px 0}
+table{border-collapse:collapse;width:100%;font-size:14px;text-align:center}
+th,td{padding:6px 8px;border-bottom:1px solid var(--bd)}
+td.k{font-weight:700;color:var(--ok)}
+.ok{color:var(--ok);font-weight:700}.bad{color:var(--bad);font-weight:700}.warn{color:var(--warn);font-weight:700}
+canvas{width:100%;height:auto;border-radius:10px;margin-top:10px}
+.row{display:flex;gap:8px;align-items:center;margin:10px 0;flex-wrap:wrap}
+.row input{flex:1;min-width:140px}
+.kq{display:inline-flex;align-items:center;gap:3px;margin:4px 10px 4px 0}.kq button{padding:5px 9px;min-width:34px}
+.pick{margin:6px 0}
+#save,#skip,#undo{font-size:17px;padding:11px 18px}.pick button{min-width:46px;padding:10px}
+.chips{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:6px;margin:6px 0}.chip{border-radius:8px;padding:5px 8px;font-size:13px;border:1px solid var(--bd)}.chip.g{color:var(--ok)}.chip.r{color:var(--bad);border-color:var(--bad)}.det{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:8px 12px;margin:6px 0 10px}.li[data-open]{cursor:pointer}
+.li{display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-bottom:1px solid var(--bd)}
+@media print{#sheetWrap svg.two{width:10in!important;max-width:none!important;border:0!important}header,.noprint{display:none!important}body{background:#fff}}
+
+.versions{display:inline-flex;align-items:stretch;flex-shrink:0;border:1px solid currentColor;font:500 13px/1.3 system-ui,sans-serif}
+.versions>*{display:inline-flex;align-items:center;justify-content:center;min-width:48px;min-height:34px;padding:0 8px;text-decoration:none;color:inherit}
+.versions a:hover{text-decoration:underline}
+.versions a:focus-visible{outline:2px solid;outline-offset:3px}
+.versions span{color:var(--bg,white);background:var(--fg,black)}
+
+.classic-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
+.classic-heading h1{margin:0}
+@media(max-width:480px){.classic-heading h1{font-size:17px}nav button{padding:9px 4px;font-size:14px}}
+</style><style id="pgs"></style></head><body>
+<header><div class="classic-heading"><h1>Bubble Sheet Grader</h1><div class="versions" role="group" aria-label="Grader version"><a href="/">New</a><span aria-current="page">Old</span></div></div><nav id="nav"></nav>
+<div class="row" style="margin:8px 0 0"><select id="tsel" aria-label="Test"></select><input id="tname" type="text" aria-label="Test name"><button id="tnew">+ New</button><button id="tdel">Delete</button></div><p id="warn" class="mut" style="color:var(--bad);margin:4px 0 0"></p></header>
+<main>
+<section id="setup">
+<p><b>1.</b> Pick how many choices each question has, then enter the answer key: one letter per question, up to 50. If a question needs more than one answer, put its letters in brackets. For example <b>B(AC)D</b> means Q1 is B, Q2 needs both A and C, and Q3 is D.</p>
+<div class="row"><label for="opts">Choices per question</label><select id="opts"><option>2</option><option>3</option><option>4</option><option>5</option></select></div>
+<textarea id="key" rows="3" placeholder="BAD(AC)CABDEA…"></textarea>
+<p class="mut" id="keyinfo"></p>
+<details style="margin:8px 0"><summary>Edit the key question by question</summary><p class="mut">Tap a letter to turn it on or off. Turn on more than one letter for a question that needs several answers.</p><div id="kgrid"></div><div class="row"><button id="kadd">+ Add question</button><button id="kdel">Remove last</button></div></details>
+<p><b>2.</b> Optional: paste your class list, one name per line. Each scan is then labelled with the next name on the list, so scan the sheets in list order.</p>
+<textarea id="roster" rows="5" placeholder="One name per line" style="letter-spacing:0;font-family:inherit"></textarea><datalist id="rost"></datalist>
+<p><b>3.</b> Mark sensitivity: <b id="sensv"></b></p><input type="range" id="sens" min="70" max="95" step="1" style="width:100%"><p class="mut">If light pencil marks are being missed, move it toward the higher end (more sensitive). If smudges or erasures are picked up as answers, move it lower (stricter). Questions near the cutoff are listed after each scan so you can check them.</p>
+<p class="mut">Next: print the sheet (Sheet tab), have students fill it in with a dark pencil or pen, then scan each one in the Scan tab. Keep the whole page in view with all four black corner squares visible, held upright, in even light.</p>
+</section>
+<section id="sheet" hidden>
+<div class="noprint row"><select id="pp" aria-label="Sheets per page"><option value="1">1 sheet per page</option><option value="2">2 sheets per page</option></select><button class="pri" id="classicPrint">Print sheet</button><span class="mut">If printing is blocked here, open the page in your browser or screenshot the sheet.</span></div>
+<p class="mut noprint" id="ppnote"></p>
+<div id="sheetWrap"></div>
+</section>
+<section id="scan" hidden>
+<div class="row" style="margin-top:0"><button id="camOn" class="pri">Start camera</button><label class="btn">Take photo<input id="file" type="file" accept="image/*" capture="environment" hidden></label><label class="btn">Choose photos or a PDF<input id="files" type="file" accept="image/*,application/pdf,.pdf" multiple hidden></label></div>
+<label style="display:block;margin:6px 0"><input type="checkbox" id="two"> Each photo or PDF page shows two sheets side by side (2-per-page sheets that were not cut)</label>
+<label style="display:block;margin:6px 0"><input type="checkbox" id="auto"> Save automatically (stops only if a sheet can’t be read)</label>
+<p class="mut">Fastest: snap every sheet with your normal camera app, then tap “Choose photos or a PDF” and select them all. Or scan the whole stack to one PDF and choose that. Sheets are graded one after another, in order, and must be upright.</p>
+<p id="msg" class="mut"></p><div class="row" style="margin:0 0 8px"><button id="skip" hidden>Skip</button><button id="undo" hidden></button></div>
+<div id="camBox" hidden><video id="vid" playsinline muted autoplay style="width:100%;max-height:70vh;border-radius:10px;background:#000;object-fit:contain"></video><div class="row"><button id="shot" class="pri" style="flex:1;font-size:18px;padding:14px">Capture</button><button id="camOff">Stop camera</button></div></div>
+<canvas id="nm" width="636" height="90" hidden style="max-width:420px;background:#fff;display:block"></canvas>
+<div id="saveRow" hidden class="row"><input id="name" type="text" list="rost" placeholder="Name (optional)"><b id="sc"></b><button class="pri" id="save">Save</button></div>
+<canvas id="cv" width="10" height="10" hidden></canvas>
+<div id="pickS" class="row pick"></div><p id="fixHint" class="mut" hidden>Tap a row on the sheet to correct that answer if the scan got it wrong. For questions with several right answers, tap each letter to turn it on or off.</p>
+<p class="mut">Green ring = correct answer. Green fill = marked correctly. Red fill = marked wrong. Check it matches the paper before saving.</p>
+</section>
+<section id="results" hidden><div id="rbody"></div></section>
+</main>
+<script src="/classic.js"></script></body></html>

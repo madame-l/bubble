@@ -19,3 +19,5 @@ Tests and grades use localStorage. Scans use IndexedDB. Each device, browser pro
 Open the update at the exact same site address in the same phone browser and profile that saved the tests. On first load with original data, Bubble imports tests, rosters and results from `bsg1` alongside any existing Bubble tests. Photos are read from the original local stores to avoid duplicating large files. The original records remain on the device, even if you later delete a migrated test in Bubble. The import does not upload or sync records between browsers.
 
 Print new templates for future scans. Older paper lacks the layout code. When using an imported multi-answer key, verify the individual marks during review.
+
+Use **New / Old** in the upper-right corner to switch graders. Each original test is copied to New once. Later edits and results stay in the version in which they were made. Use Old for previously printed original sheets.
