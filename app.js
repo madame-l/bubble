@@ -39,12 +39,14 @@ function edit(t){
  <label class="toggle"><input id="showTitle" type="checkbox" ${draft.showTitle?'checked':''}>Print test title</label>
  <div class="sizes"><div><label for="count">Sheet template</label><select id="count" ${t?'disabled':''}>${[...new Set([10,20,30,40,50,60,80,100,draft.n])].sort((a,b)=>a-b).map(n=>`<option value="${n}" ${n===draft.n?'selected':''}>${n} questions</option>`).join('')}</select></div>
  <div><label for="total">Total questions</label><input type="number" id="total" required min="1" max="${draft.n}" step="1" value="${draft.total}"></div></div>
+ ${draft.roster?.length?'<details><summary>Roster · '+draft.roster.length+'</summary><textarea id="roster" rows="6" style="width:100%">'+esc(draft.roster.join('\n'))+'</textarea></details>':''}
  <label>Answer choices</label><div class="options"></div>
  
  <hr><div class="row"><h2>Answer key</h2><small id="filled"></small></div>
 
  <div class="key"></div><div class="row">${btn('Clear key','clear','link')}${t?btn('Delete test','delete','link'):''}</div></section>
  <aside><div class="caption row"><h2>Reusable sheet</h2>${btn('Print template','blank','','print')}</div><div class="dots"><div class="preview"></div></div></aside></div>`)
+ if($('#roster'))$('#roster').oninput=e=>{draft.roster=e.target.value.split('\n').map(x=>x.trim()).filter(Boolean)}
  $('#showTitle').onchange=e=>{draft.showTitle=e.target.checked;preview()}
  $('#name').oninput=e=>{draft.title=e.target.value;preview()}
  const size=$('#total')
@@ -63,7 +65,8 @@ function edit(t){
 }
 function preview(){$('.preview').innerHTML=sheet(template(draft))}
 function refresh(){
- $('.options').innerHTML=['ABCD','ABCDE','TF'].map((o,i)=>btn(['A – D','A – E','True / False'][i],'opts:'+o,o===draft.opts?'active':'')).join('')
+ if(['AB','ABC'].includes(draft.opts))$('.options').innerHTML=btn('A – '+draft.opts.at(-1),'opts:'+draft.opts,'active')
+ else $('.options').innerHTML=['ABCD','ABCDE','TF'].map((o,i)=>btn(['A – D','A – E','True / False'][i],'opts:'+o,o===draft.opts?'active':'')).join('')
  if(tests.some(t=>t.id===draft.id))for(const b of document.querySelectorAll('.options button'))b.disabled=true
  preview();key(draft,draft.key)
 }
@@ -71,7 +74,7 @@ function key(t,answers,flags=[]){
  if($('#filled'))$('#filled').textContent=count(t)?count(t)+' / '+total(t)+' keyed':'Optional'
  const el=$('.key')
  el.classList.toggle('five',t.opts.length===5)
- el.innerHTML=(reviewing?active(t):range(total(t))).map(i=>`<div class="line ${flags.includes(i)?'flag':''}">${reviewing?btn(i+1,'zoom:'+i,'num'):'<span>'+(i+1)+'</span>'}${Array.from(t.opts,a=>btn(a,'mark:'+i+':'+a,answers[i]===a?'active':'')).join('')}</div>`).join('')
+ el.innerHTML=(reviewing?active(t):range(total(t))).map(i=>`<div class="line ${flags.includes(i)?'flag':''}">${reviewing?btn(i+1,'zoom:'+i,'num'):'<span>'+(i+1)+'</span>'}${Array.from(t.opts,a=>btn(a,'mark:'+i+':'+a,answers[i]?.includes(a)?'active':'')).join('')}</div>`).join('')
 }
 function save(){
  const d=draft
@@ -114,7 +117,7 @@ function analysis(t){
   const opts=[...t.opts,''],answers=rows.map(r=>r.answers[i]||'')
   const correct=answers.filter(a=>a===t.key[i]).length
   const d=n<6||sorted[0]===sorted[n-1]?null:answers.reduce((s,a,k)=>s+(a===t.key[i]?hi[k]-lo[k]:0),0)/g
-  return {i,correct,row:[i+1,t.key[i],correct,pct(correct,n),...opts.map(o=>pct(answers.filter(a=>a===o).length,n)),d===null?'—':Number(d.toFixed(2)).toFixed(2)]}
+  return {i,correct,row:[i+1,t.key[i],correct,pct(correct,n),...opts.map(o=>pct(answers.filter(a=>o?a.includes(o):!a).length,n)),d===null?'—':Number(d.toFixed(2)).toFixed(2)]}
  })
 }
 const headers=t=>['Question','Key','Right','% right',...Array.from(t.opts,a=>'% '+a),'% blank','Discrimination']
@@ -161,20 +164,29 @@ async function marked(t,r){
  g.fillStyle='#b21020';g.fillText('× Wrong or blank',619,65)
  g.translate(0,85)
  let scan
- if(r.image)try{scan=await createImageBitmap(await photo('get',r.image))}catch{}
+ if(r.image||r.legacyPhoto)try{scan=await createImageBitmap(await resultPhoto(r))}catch{}
  if(scan){g.drawImage(scan,0,0,800,1020);scan.close()}
  else{
   const im=new Image();im.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(sheet(template(t)).replace('viewBox','width="800" height="1020" viewBox'));await im.decode()
   g.drawImage(im,0,0)
   g.fillStyle='black';g.fillText('Recorded responses · Original image unavailable',120,111,390)
  }
- const rows=positions({...t,centered:scan?(r.centered??true):false})
+ const rows=scan?resultRows(t,r):positions(t)
  function circle(x,y,r,color,fill=false){
   g.beginPath();g.arc(x,y,r,0,Math.PI*2)
   if(fill){g.fillStyle=color;g.fill()}else{g.strokeStyle=color;g.lineWidth=3;g.stroke()}
  }
  for(const i of active(t)){
   const row=rows[i],a=r.answers[i],right=t.key[i],ok=a===right
+  if(right.length>1||a?.length>1||a==='*'||(a&&!t.opts.includes(a))){
+   for(const [j,letter] of Array.from(t.opts).entries()){
+    const [u,v]=row[j]
+    if(right.includes(letter))circle(u,v,12.5,'#00864c')
+    if(a?.includes(letter))circle(u,v,5,ok?'#00864c':'#bd0f20',true)
+   }
+   if(!ok){g.fillStyle='#bd0f20';g.fillText('×',row[0][0]-46,row[0][1]+5)}
+   continue
+  }
   const [x,y]=row[t.opts.indexOf(right)]
   circle(x,y,12.5,'#00864c')
   if(a){
@@ -272,7 +284,7 @@ function review(r){
  page(r.out?'Scan':'Results',title(current.title,btn(r.out?'Skip sheet':'Cancel','skip')+btn('Save result','grade','primary','save'))+`
  <div class="split"><section><h2 id="score"></h2>
  <label for="student">Student name</label><div id="crop"></div>
- <input id="student" value="${esc(r.name)}" placeholder="Enter student name">
+ <input id="student" list="names" value="${esc(r.name)}" placeholder="Enter student name"><datalist id="names">${(current.roster||[]).map(n=>'<option value="'+esc(n)+'"></option>').join('')}</datalist>
  <p>${r.flags.length?'Check '+r.flags.map(i=>'Q'+(i+1)).join(', '):''}</p>
  <div id="detail"></div><div class="key"></div><p id="miss"></p></section>
  <aside><div class="caption row"><h2>${r.out?'Scanned sheet':'Answer key'}</h2><small>${queue.length?queue.length+' remaining':''}</small></div><div id="image"></div></aside></div>`)
@@ -280,7 +292,7 @@ function review(r){
  else $('#image').innerHTML=table(['Question','Response','Key'],active(current).map(i=>[i+1,r.answers[i]||'—',current.key[i]]))
  update()
  if(r.out)zoom(r.flags[0]??active(current)[0])
- else if(r.image)restore(r)
+ else {originalName(r);if(r.image||r.legacyPhoto)restore(r)}
 }
 function update(){
  key(current,entry.answers,entry.flags)
@@ -312,7 +324,7 @@ async function grade(){
   }finally{main.inert=false}
   if(entry===pending&&reviewing){reviewing=false;next(batch)}
   return
- }else{r.image=entry.image;list[entry.index]=r}
+ }else{r.image=entry.image;r.legacyPhoto=entry.legacyPhoto;r.legacyIndex=entry.legacyIndex;list[entry.index]=r}
  if(persist()){reviewing=false;next(batch)}else{if(entry.index===undefined)forget(r);reviewing=false;location.reload()}
 }
 document.addEventListener('click',e=>{
@@ -343,7 +355,10 @@ document.addEventListener('click',e=>{
  case 'zoom':return zoom(+i)
  case 'mark':{
  const arr=reviewing?entry.answers:draft.key
- arr[i]=arr[i]===x?'':x
+ if((reviewing?current.key[i]:arr[i])?.length>1){
+  const set=new Set(arr[i]);if(set.has(x))set.delete(x);else set.add(x)
+  arr[i]=[...set].sort().join('')
+ }else arr[i]=arr[i]===x?'':x
  if(reviewing){update();zoom(+i);return}return key(draft,arr)}
  case 'delete':if(confirm('Delete this test and all its grades?')){tests=tests.filter(t=>t.id!==draft.id);current=tests[0];if(persist())draft.results.forEach(forget);list()}break
  case 'students':case 'questions':return data(a==='questions')
@@ -359,6 +374,92 @@ document.addEventListener('click',e=>{
  case 'review':return review({...current.results[i],answers:[...current.results[i].answers],index:+i})
  }
 })
+// The original grader kept tests in bsg1, name strips inline and full photos in
+// bsg-img/i. Leave both stores untouched and reference photos instead of copying.
+function importPreviousTests(){
+ const raw=localStorage.getItem('bsg1')
+ if(!raw||localStorage.getItem('bubble.imported.bsg1'))return
+ try{
+  const data=JSON.parse(raw)
+  const old=Array.isArray(data.tests)?data.tests:data.key!==undefined||data.res?[data]:[]
+  if(!old.length)return
+  const merged=tests.slice()
+  for(const [index,t] of old.entries()){
+   const legacyId=String(t.id||'index-'+index)
+   if(merged.some(x=>x.legacyId===legacyId))continue
+   const values=a=>typeof a==='string'?[...a]:Array.isArray(a)?a:[]
+   const key=values(t.key),rows=t.res||[],roster=values(t.ro).map(String)
+   if(!key.length&&!rows.length&&!roster.length&&t.n==='Test 1'&&old.length===1)continue
+   const width=Math.max(key.length,...rows.map(r=>values(r.a).length))
+   const n=[10,20,30,40,50,60,80,100].find(k=>k>=(width||50))
+   if(!n)throw Error('Unsupported sheet size')
+   const opts='ABCDE'.slice(0,[2,3,4,5].includes(+t.opts)?+t.opts:5)
+   const letters=s=>Array.from('ABCDE').filter(a=>String(s||'').toUpperCase().includes(a)).join('')
+   const base=String(t.n||'Test '+(index+1)).trim()||'Test '+(index+1)
+   let title=base,suffix=1,id
+   while(merged.some(x=>x.title.toLowerCase()===title.toLowerCase()))title=base+' (v1'+(suffix++===1?'':' '+(suffix-1))+')'
+   do{id=crypto.getRandomValues(new Uint32Array(1))[0]>>>8}while(merged.some(x=>x.id===id))
+   const results=rows.map((r,j)=>{
+    const a=values(r.a)
+    return {name:String(r.n||'Student '+(j+1)),answers:range(n).map(i=>a[i]==='*'?'*':letters(a[i])),
+     legacyPhoto:t.id&&r.id?t.id+'/'+r.id:null,legacyIndex:[index,j],flags:range(n).filter(i=>a[i]==='*')}
+   })
+   merged.push({id,legacyId,title,opts,n,total:key.length||width||n,roster,
+    key:range(n).map(i=>letters(key[i])),results})
+  }
+  // One atomic write for all grades. If the marker fails, legacyId prevents duplicates.
+  if(merged.length!==tests.length){
+   if((localStorage.bubble1||'[]')!==snapshot)throw Error('Concurrent edit')
+   const next=JSON.stringify(merged)
+   localStorage.setItem('bubble1',next)
+   snapshot=next;tests=merged;current=tests[0]
+  }
+  localStorage.setItem('bubble.imported.bsg1','1')
+ }catch{
+  alert('Could not finish importing the original tests. The originals are intact. Keep this browser’s site data and try reloading.')
+ }
+}
+function originalName(r){
+ if(!r.legacyIndex)return
+ try{
+  const [i,j]=r.legacyIndex,data=JSON.parse(localStorage.bsg1)
+  const src=(data.tests||[data])[i]?.res?.[j]?.i
+  if(/^data:image\/jpeg;base64,/.test(src)){
+   const im=new Image();im.alt='Name on original sheet';im.style.width='100%';im.src=src
+   $('#crop').append(im)
+  }
+ }catch{}
+}
+function oldPhoto(id){
+ return new Promise((resolve,reject)=>{
+  const req=indexedDB.open('bsg-img')
+  req.onupgradeneeded=()=>req.transaction.abort()
+  req.onerror=()=>reject(req.error)
+  req.onsuccess=()=>{
+   const old=req.result
+   try{
+    const q=old.transaction('i','readonly').objectStore('i').get(id)
+    q.onerror=()=>reject(q.error)
+    q.onsuccess=()=>{
+     try{
+      if(!/^data:image\/jpeg;base64,/.test(q.result))throw Error('Missing scan')
+      const bytes=Uint8Array.from(atob(q.result.split(',')[1]),ch=>ch.charCodeAt(0))
+      resolve(new Blob([bytes],{type:'image/jpeg'}))
+     }catch(e){reject(e)}
+    }
+   }catch(e){reject(e)}finally{old.close()}
+  }
+ })
+}
+const resultPhoto=r=>r.legacyPhoto?oldPhoto(r.legacyPhoto):photo('get',r.image)
+function resultRows(t,r){
+ if(!r.legacyPhoto)return positions({...t,centered:r.centered??true})
+ return range(t.n).map(i=>Array.from(t.opts,(_,j)=>[
+  (110+(i>=25?250:0)+32*j)*800/600,(130+i%25*24)*1020/800
+ ]))
+}
+
+importPreviousTests()
 tests.length?list():edit()
 
 // Keep photographs out of the small localStorage quota used by keys and grades.
@@ -380,7 +481,7 @@ async function photo(action,id,blob){
 function forget(r){if(r.image)photo('delete',r.image).catch(()=>{})}
 async function restore(r){
  try{
-  const im=await createImageBitmap(await photo('get',r.image))
+  const im=await createImageBitmap(await resultPhoto(r))
   if(!reviewing||entry!==r)return
   r.out=canvas(1200,1530)
   r.out.getContext('2d').drawImage(im,0,0,1200,1530);im.close()
@@ -391,9 +492,9 @@ async function restore(r){
 }
 function zoom(i){
  if(!entry.out||i===undefined)return
- const row=positions({...current,centered:entry.centered??true})[i],x=row[0][0]-16,y=row[0][1],w=row.at(-1)[0]+16-x
+ const row=resultRows(current,entry)[i],x=row[0][0]-16,y=row[0][1],w=row.at(-1)[0]+16-x
  const el=$('#detail')
- el.innerHTML=`<div class="row"><b>Question ${i+1}</b><small>${entry.reasons?.[i]||'Check marks'}</small></div><div class="strip"></div><div class="tools">${Array.from(current.opts,a=>btn(a,'mark:'+i+':'+a,entry.answers[i]===a?'active':'')).join('')}${btn('Blank','blankRow:'+i,!entry.answers[i]?'active':'')}${entry.flags.length?btn('Next flagged →','flag:'+i,'link'):''}</div>`
+ el.innerHTML=`<div class="row"><b>Question ${i+1}</b><small>${entry.reasons?.[i]||'Check marks'}</small></div><div class="strip"></div><div class="tools">${Array.from(current.opts,a=>btn(a,'mark:'+i+':'+a,entry.answers[i]?.includes(a)?'active':'')).join('')}${btn('Blank','blankRow:'+i,!entry.answers[i]?'active':'')}${entry.flags.length?btn('Next flagged →','flag:'+i,'link'):''}</div>`
  const cut=canvas(Math.round(w*1.5),42)
  cut.getContext('2d').drawImage(entry.out,x*1.5,y*1.5-21,cut.width,42,0,0,cut.width,42)
  $('.strip').append(cut)

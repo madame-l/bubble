@@ -8,7 +8,7 @@ function positions(t){
 }
 // Identical paper for every test sharing this layout. Keep accepting legacy test codes.
 function template(t){
- const id=((t.n*8+t.opts.length+(t.n<=25&&!t.centered?1024:0))*2654435761) & 0xffffff
+ const id=((t.n*8+t.opts.length+(t.opts==="AB"?2048:0)+(t.n<=25&&!t.centered?1024:0))*2654435761) & 0xffffff
  return {...t,id,title:t.showTitle?(t.title.trim()||'Title Test'):'',standard:true}
 }
 const code=t=>'111010'+t.id.toString(2).padStart(24,'0')+'00101'
