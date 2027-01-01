@@ -1,0 +1,3 @@
+[build]
+  command = "mkdir -p dist && cp index.html style.css app.js scan.js inter.woff2 Inter-LICENSE.txt JSZip-LICENSE.txt dist/"
+  publish = "dist"
