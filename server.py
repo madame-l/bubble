@@ -11,7 +11,7 @@ class Handler(http.BaseHTTPRequestHandler):
         self.wfile.write(data)
     def do_GET(self):
         if self.headers.get('Host') != addr: return self.send_error(403)
-        files={'/classic.html':('classic.html','text/html'),'/classic.js':('classic.js','text/javascript'),'/inter.woff2':('inter.woff2','font/woff2'),'/':('index.html','text/html'),'/style.css':('style.css','text/css'),'/app.js':('app.js','text/javascript'),'/scan.js':('scan.js','text/javascript')}
+        files={'/pdf.min.mjs':('pdf.min.mjs','text/javascript'),'/pdf.worker.min.mjs':('pdf.worker.min.mjs','text/javascript'),'/classic.html':('classic.html','text/html'),'/classic.js':('classic.js','text/javascript'),'/inter.woff2':('inter.woff2','font/woff2'),'/':('index.html','text/html'),'/style.css':('style.css','text/css'),'/app.js':('app.js','text/javascript'),'/scan.js':('scan.js','text/javascript')}
         if self.path not in files: return self.send_error(404)
         file,typ=files[self.path]
         with open(file,'rb') as f: self.send(f.read(),typ+'; charset=utf-8')
