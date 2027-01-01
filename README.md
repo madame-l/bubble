@@ -21,9 +21,3 @@ Open the update at the exact same site address in the same phone browser and pro
 Print new templates for future scans. Older paper lacks the layout code. When using an imported multi-answer key, verify the individual marks during review.
 
 Use **New / Old** in the upper-right corner to switch graders. Each original test is copied to New once. Later edits and results stay in the version in which they were made. Use Old for previously printed original sheets.
-
-## Publishing
-
-The Deploy Bubble workflow checks the production revision after pushes to main. Without a token, publication depends on Netlify accepting the commit author. Use a commit from the connected owner for a native deployment.
-
-Optional direct uploads require a repository Actions secret named NETLIFY_AUTH_TOKEN authorized by the Netlify account owner. When configured, the workflow uploads the static site ZIP to mmebubblemarker and verifies the published version. Run Deploy Bubble on main to publish without a new commit. The token may grant broader account permissions. Only allow trusted users to change workflows, and never commit the token.
