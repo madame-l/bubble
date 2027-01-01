@@ -1,0 +1,41 @@
+name: Deploy Bubble
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: bubble-netlify-production
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - name: Request the main branch on mmebubblemarker
+        shell: bash
+        env:
+          HOOK: ${{ secrets.NETLIFY_BUILD_HOOK }}
+        run: |
+          set -euo pipefail
+          if [[ ! "$HOOK" =~ ^https://api\.netlify\.com/build_hooks/[a-zA-Z0-9_-]+$ ]]; then
+            echo "::error::Configure the NETLIFY_BUILD_HOOK Actions secret for mmebubblemarker on main."
+            exit 1
+          fi
+          curl --silent --show-error --fail --max-time 30 --output /dev/null \
+            --request POST --data '{}' "$HOOK?trigger_title=Bubble%20${GITHUB_SHA:0:7}"
+      - name: Verify the live version
+        shell: bash
+        run: |
+          set -eu
+          for attempt in {1..24}; do
+            live=$(curl -fsS --max-time 6 "https://mmebubblemarker.netlify.app/version.txt?build=$GITHUB_SHA&attempt=$attempt" 2>/dev/null || true)
+            if [[ "$live" == "$GITHUB_SHA" ]]; then exit 0; fi
+            sleep 6
+          done
+          echo "::error::This commit was not verified on the live site. Check Netlify Activity for a failed or newer deploy."
+          exit 1

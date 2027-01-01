@@ -21,3 +21,7 @@ Open the update at the exact same site address in the same phone browser and pro
 Print new templates for future scans. Older paper lacks the layout code. When using an imported multi-answer key, verify the individual marks during review.
 
 Use **New / Old** in the upper-right corner to switch graders. Each original test is copied to New once. Later edits and results stay in the version in which they were made. Use Old for previously printed original sheets.
+
+## Publishing
+
+The Deploy Bubble workflow requests a Netlify build on pushes to main. Set the repository Actions secret NETLIFY_BUILD_HOOK to the build hook URL for mmebubblemarker on main. Keep the URL private. When first configured, run Deploy Bubble manually on main. The job checks the published commit at /version.txt. Netlify may also show a separate automatic Git deployment for the same commit.
