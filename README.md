@@ -24,4 +24,6 @@ Use **New / Old** in the upper-right corner to switch graders. Each original tes
 
 ## Publishing
 
-The Deploy Bubble workflow requests a Netlify build on pushes to main. Set the repository Actions secret NETLIFY_BUILD_HOOK to the build hook URL for mmebubblemarker on main. Keep the URL private. When first configured, run Deploy Bubble manually on main. The job checks the published commit at /version.txt. Netlify may also show a separate automatic Git deployment for the same commit.
+The Deploy Bubble workflow checks the production revision after pushes to main. Without a token, publication depends on Netlify accepting the commit author. Use a commit from the connected owner for a native deployment.
+
+Optional direct uploads require a repository Actions secret named NETLIFY_AUTH_TOKEN authorized by the Netlify account owner. When configured, the workflow uploads the static site ZIP to mmebubblemarker and verifies the published version. Run Deploy Bubble on main to publish without a new commit. The token may grant broader account permissions. Only allow trusted users to change workflows, and never commit the token.

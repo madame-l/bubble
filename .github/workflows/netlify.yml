@@ -3,31 +3,48 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
-
-permissions: {}
-
+permissions:
+  contents: read
 concurrency:
   group: bubble-netlify-production
   cancel-in-progress: false
-
 jobs:
   publish:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 6
     steps:
-      - name: Request the main branch on mmebubblemarker
-        shell: bash
+      - name: Check deployment method
+        id: method
         env:
-          HOOK: ${{ secrets.NETLIFY_BUILD_HOOK }}
+          TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
         run: |
-          set -euo pipefail
-          if [[ ! "$HOOK" =~ ^https://api\.netlify\.com/build_hooks/[a-zA-Z0-9_-]+$ ]]; then
-            echo "::error::Configure the NETLIFY_BUILD_HOOK Actions secret for mmebubblemarker on main."
-            exit 1
+          if [ -n "$TOKEN" ]; then
+            echo 'upload=true' >> "$GITHUB_OUTPUT"
+          else
+            echo '::notice::No direct deployment token configured. Checking the native Netlify deploy only.'
           fi
-          curl --silent --show-error --fail --max-time 30 --output /dev/null \
-            --request POST --data '{}' "$HOOK?trigger_title=Bubble%20${GITHUB_SHA:0:7}"
+      - uses: actions/checkout@v4
+        if: steps.method.outputs.upload == 'true'
+        with:
+          persist-credentials: false
+      - name: Package browser files
+        if: steps.method.outputs.upload == 'true'
+        run: |
+          set -eu
+          echo "$GITHUB_SHA" > version.txt
+          zip -q site.zip classic.html classic.js index.html style.css app.js scan.js inter.woff2 Inter-LICENSE.txt JSZip-LICENSE.txt version.txt
+      - name: Publish to mmebubblemarker
+        if: steps.method.outputs.upload == 'true'
+        env:
+          TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
+        run: |
+          set -eu
+          test -n "$TOKEN" || { echo "::error::Missing NETLIFY_AUTH_TOKEN"; exit 1; }
+          curl --fail --silent --show-error --max-time 75 -o /dev/null \
+            -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/zip' \
+            --data-binary @site.zip \
+            https://api.netlify.com/api/v1/sites/b1e091e9-ee98-43ec-8957-a69b15d7a57f/deploys
       - name: Verify the live version
         shell: bash
         run: |
