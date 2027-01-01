@@ -1,6 +1,6 @@
 # Bubble
 
-Create reusable answer sheets, grade photos or PDFs and review marks in a browser. The New and Old buttons switch between graders.
+Create reusable answer sheets, grade photos or PDFs and review marks in a browser. 
 
 ## Set up a test
 
